@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Birthday Surprise</title>
+<style>
+  body {
+    margin: 0;
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    background: linear-gradient(to bottom, #ffe6f0, #fff0f5);
+    overflow-x: hidden;
+    text-align: center;
+  }
+  .hidden { display: none; }
+  h1 { color: #ff69b4; }
+  .game-container { padding: 20px; }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    gap: 10px;
+    justify-content: center;
+    margin: 20px 0;
+  }
+  .card {
+    width: 80px; height: 80px;
+    background-color: #fff0f5;
+    border-radius: 12px;
+    display: flex; justify-content: center; align-items: center;
+    font-size: 40px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    transition: transform 0.3s;
+  }
+  .card.flipped { background-color: #ffb6c1; transform: rotateY(180deg);}
+  .balloon { width: 50px; height: 70px; position: absolute; cursor: pointer; }
+  .basket { width: 80px; height: 80px; position: absolute; bottom: 30px; }
+  .hole { width: 80px; height: 80px; display: inline-block; margin: 10px; position: relative; }
+  .cat { width: 80px; height: 80px; position: absolute; top: 0; left: 0; cursor: pointer; }
+  .quiz-option { margin: 10px; padding: 10px 20px; border-radius: 20px; background-color: #ffb6c1; cursor: pointer; font-size: 18px; }
+  .quiz-option:hover { background-color: #ff69b4; color: #fff; }
+  #envelope { width: 200px; margin: 20px auto; cursor: pointer; }
+  #cake { width: 200px; margin: 20px auto; cursor: pointer; }
+  .confetti { position: absolute; width: 10px; height: 10px; background-color: red; animation: fall 2s linear infinite; }
+  @keyframes fall {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(500px); }
+  }
+</style>
+<body>
+<div class="game-container">
+  <!-- Memory Flip Game -->
+  <div id="memoryGame">
+    <h1>Match the Cute Cats!</h1>
+    <div class="card-grid" id="cardsContainer"></div>
+  </div>
+  <!-- Catch Balloons Game -->
+  <div id="balloonGame" class="hidden">
+    <h1>Catch the Heart Balloons!</h1>
+    <div id="balloonArea" style="position: relative; width: 100%; height: 400px;"></div>
+    <img src="https://i.postimg.cc/y6w0h0Vt/cat-basket.png" class="basket" id="basket">
+  </div>
+  <!-- Whack-a-Cat Game -->
+  <div id="whackGame" class="hidden">
+    <h1>Tap the Cats!</h1>
+    <div id="holesContainer"></div>
+  </div>
+  <!-- Quiz Game -->
+  <div id="quizGame" class="hidden">
+    <h1>Fun Questions About Us!</h1>
+    <div id="quizContainer"></div>
+  </div>
+  <!-- Envelope & Birthday -->
+  <div id="envelopeContainer" class="hidden">
+    <h1>Open Your Birthday Surprise! 🎉</h1>
+    <img src="https://i.postimg.cc/kGq7WJn2/envelope.png" id="envelope">
+    <div id="birthdayMessage" class="hidden">
+      <h1>Happy Birthday! 🎉❤️</h1>
+      <img src="https://i.postimg.cc/4NR2PQ9K/cake.png" id="cake">
+    </div>
+  </div>
+</div>
+<audio id="flipSound" src="https://freesound.org/data/previews/341/341695_6242240-lq.mp3"></audio>
+<audio id="matchSound" src="https://freesound.org/data/previews/341/341697_6242240-lq.mp3"></audio>
+<audio id="popSound" src="https://freesound.org/data/previews/331/331912_3248244-lq.mp3"></audio>
+<audio id="clickSound" src="https://freesound.org/data/previews/250/250629_4486188-lq.mp3"></audio>
+<script>
+/* ========== MEMORY FLIP GAME ========== */
+const cards = ['🐱','😻','💖','😽','🐾','🎁','😹','💘'];
+let cardValues = [...cards, ...cards];
+cardValues.sort(() => 0.5 - Math.random());
+const cardsContainer = document.getElementById('cardsContainer');
+let firstCard = null;
+let secondCard = null;
+let lockBoard = false;
+cardValues.forEach((val, i) => {
+  const card = document.createElement('div');
+  card.classList.add('card');
+  card.dataset.value = val;
+  card.innerHTML = '';
+  card.addEventListener('click', flipCard);
+  cardsContainer.appendChild(card);
+});
+function flipCard() {
+  if(lockBoard || this === firstCard) return;
+  document.getElementById('flipSound').play();
+  this.classList.add('flipped');
+  this.innerHTML = this.dataset.value;
+  if(!firstCard) { firstCard = this; } else { secondCard = this; checkMatch(); }
+}
+function checkMatch() {
+  if(firstCard.dataset.value === secondCard.dataset.value){
+    document.getElementById('matchSound').play();
+    firstCard.removeEventListener('click', flipCard);
+    secondCard.removeEventListener('click', flipCard);
+    resetBoard();
+    if([...document.querySelectorAll('.card')].every(c => c.classList.contains('flipped'))){
+      setTimeout(()=>{ startBalloonGame(); }, 1000);
+    }
+  } else {
+    lockBoard = true;
+    setTimeout(() => {
+      firstCard.classList.remove('flipped'); firstCard.innerHTML='';
+      secondCard.classList.remove('flipped'); secondCard.innerHTML='';
+      resetBoard();
+    }, 1000);
+  }
+}
+function resetBoard(){ [firstCard, secondCard, lockBoard] = [null, null, false]; }
+/* ========== BALLOON GAME ========== */
+const balloonArea = document.getElementById('balloonArea');
+const basket = document.getElementById('basket');
+let balloonsCaught = 0;
+let balloonInterval;
+function startBalloonGame() {
+  document.getElementById('memoryGame').classList.add('hidden');
+  document.getElementById('balloonGame').classList.remove('hidden');
+  balloonInterval = setInterval(createBalloon, 800);
+  document.addEventListener('mousemove', e => { basket.style.left = (e.clientX - 40) + 'px'; });
+}
+function createBalloon() {
+  const balloon = document.createElement('img');
+  balloon.src = 'https://i.postimg.cc/9FjkhXbN/heart-balloon.png';
+  balloon.classList.add('balloon');
+  balloon.style.left = Math.random()*window.innerWidth + 'px';
+  balloon.style.top = '-70px';
+  balloonArea.appendChild(balloon);
+  let fall = setInterval(() => {
+    balloon.style.top = parseInt(balloon.style.top) + 5 + 'px';
+    if(parseInt(balloon.style.top) > 400){ balloonArea.removeChild(balloon); clearInterval(fall); }
+    if(collision(balloon, basket)){
+      document.getElementById('popSound').play();
+      balloonArea.removeChild(balloon);
+      clearInterval(fall);
+      balloonsCaught++;
+      if(balloonsCaught >= 5){ clearInterval(balloonInterval); startWhackGame(); }
+    }
+  }, 30);
+}
+function collision(a, b){
+  const aRect = a.getBoundingClientRect();
+  const bRect = b.getBoundingClientRect();
+  return !(aRect.top > bRect.bottom || aRect.bottom < bRect.top || aRect.left > bRect.right || aRect.right < bRect.left);
+}
+/* ========== WHACK-A-CAT GAME ========== */
+const holesContainer = document.getElementById('holesContainer');
+let catsHit = 0;
+function startWhackGame() {
+  document.getElementById('balloonGame').classList.add('hidden');
+  document.getElementById('whackGame').classList.remove('hidden');
+  for(let i=0;i<6;i++){
+    const hole = document.createElement('div');
+    hole.classList.add('hole');
+    const cat = document.createElement('img');
+    cat.src = 'https://i.postimg.cc/3x3Q9X8g/cute-cat.png';
+    cat.classList.add('cat');
+    cat.style.display='none';
+    hole.appendChild(cat);
+    holesContainer.appendChild(hole);
+  }
+  popCats();
+}
+function popCats(){
+  const cats = document.querySelectorAll('.cat');
+  cats.forEach(cat => {
+    setInterval(()=>{ cat.style.display = 'block'; setTimeout(()=>{ cat.style.display='none'; }, Math.random()*1000 + 500); }, Math.random()*2000 + 1000);
+    cat.addEventListener('click', ()=>{ document.getElementById('clickSound').play(); catsHit++; cat.style.display='none'; if(catsHit >= 8){ startQuiz(); } });
+  });
+}
+/* ========== QUIZ GAME ========== */
+const quizQuestions = [
+  {q:"Which emoji best describes how I feel when I see you?", options:["😽💌","😻💞","🐾❤️","🐱🥰"]},
+  {q:"If we were on an adventure, what would we do first?", options:["Chase balloons 🎈","Nap together 🌞","Share cake 🍰","Hide in boxes 💖"]},
+  {q:"What nickname should I call you when we are silly together?", options:["My Purr-fect Love","Snuggle Muffin","Heart Paw","Sweetie Pie"]},
+  {q:"What would our cat-themed date look like?", options:["Picnic under clouds ☁️","Balloon chase 🎈","Cake & cuddles 🎂","Star watching 🌟"]}
+];
+let currentQuestion = 0;
+function startQuiz(){
+  document.getElementById('whackGame').classList.add('hidden');
+  document.getElementById('quizGame').classList.remove('hidden');
+  showQuestion();
+}
+function showQuestion(){
+  const quizContainer = document.getElementById('quizContainer');
+  quizContainer.innerHTML = '';
+  const q = document.createElement('h2'); q.textContent = quizQuestions[currentQuestion].q;
+  quizContainer.appendChild(q);
+  quizQuestions[currentQuestion].options.forEach(opt=>{
+    const btn = document.createElement('div');
+    btn.classList.add('quiz-option'); btn.textContent = opt;
+    btn.addEventListener('click', ()=>{
+      document.getElementById('clickSound').play();
+      currentQuestion++;
+      if(currentQuestion < quizQuestions.length) showQuestion();
+      else showEnvelope();
+    });
+    quizContainer.appendChild(btn);
+  });
+}
+/* ========== ENVELOPE & BIRTHDAY ========== */
+function showEnvelope(){
+  document.getElementById('quizGame').classList.add('hidden');
+  document.getElementById('envelopeContainer').classList.remove('hidden');
+}
+document.getElementById('envelope').addEventListener('click', ()=>{ document.getElementById('birthdayMessage').classList.remove('hidden'); });
+document.getElementById('cake').addEventListener('click', ()=>{
+  for(let i=0;i<50;i++){
+    const confetti = document.createElement('div');
+    confetti.classList.add('confetti');
+    confetti.style.left = Math.random()*window.innerWidth + 'px';
+    confetti.style.backgroundColor = ['#ff69b4','#ffb6c1','#ff1493','#ff7f50'][Math.floor(Math.random()*4)];
+    document.body.appendChild(confetti);
+    setTimeout(()=> confetti.remove(), 3000);
+  }
+});
+</script>
+</body></html>
